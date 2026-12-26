@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YUI" />
+  <title>YUI // Mental Health Counseling Program</title>
+  <style>
+    :root {
+      --bg: #080c16;
+      --panel: #101728;
+      --card: rgba(18, 26, 46, 0.92);
+      --border: rgba(167, 139, 250, 0.25);
+      --border-strong: rgba(192, 132, 252, 0.55);
+      --text: #f8fafc;
+      --muted: #a5b4fc;
+      --dim: #64748b;
+      --accent: #c084fc;
+      --accent-2: #60a5fa;
+      --accent-soft: rgba(192, 132, 252, 0.14);
+      --orb-1: #e9d5ff;
+      --orb-2: #a855f7;
+      --orb-3: #3b82f6;
+      --font-sans: "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    body[data-emotion="smile"], body[data-emotion="happy"] {
+      --orb-1: #fef08a; --orb-2: #f472b6; --orb-3: #c084fc;
+      --accent: #f472b6; --accent-soft: rgba(244, 114, 182, 0.16);
+    }
+    body[data-emotion="think"] {
+      --orb-1: #bae6fd; --orb-2: #38bdf8; --orb-3: #6366f1;
+      --accent: #38bdf8; --accent-soft: rgba(56, 189, 248, 0.16);
+    }
+    body[data-emotion="worry"] {
+      --orb-1: #fed7aa; --orb-2: #fb923c; --orb-3: #a855f7;
+      --accent: #fb923c; --accent-soft: rgba(251, 146, 60, 0.16);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background:
+        radial-gradient(circle at 50% 18%, var(--accent-soft), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(59, 130, 246, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 780px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8, 12, 22, 0.72);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .dot-live {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+    }
+    .title { font-weight: 800; letter-spacing: 0.12em; font-size: 15px; }
+    .sub { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Avatar Stage */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 16px 8px;
+      flex-shrink: 0;
+    }
+    .orb-wrap {
+      position: relative;
+      width: 92px; height: 92px;
+      display: grid; place-items: center;
+      animation: float 4.2s ease-in-out infinite;
+    }
+    .orb {
+      width: 74px; height: 74px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, var(--orb-1), var(--orb-2) 55%, var(--orb-3));
+      box-shadow: 0 0 28px var(--orb-2), 0 0 56px rgba(168, 85, 247, 0.25);
+      display: grid; place-items: center;
+      font-size: 28px;
+      transition: background 0.5s ease, box-shadow 0.5s ease, transform 0.2s ease;
+    }
+    .orb-wrap.speaking .orb {
+      animation: pulse-talk 0.45s ease-in-out infinite alternate;
+    }
+    .orb-ring {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      animation: spin 10s linear infinite;
+      border-top-color: transparent;
+      border-left-color: transparent;
+    }
+    .emotion-label {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes pulse-talk {
+      from { transform: scale(1); }
+      to { transform: scale(1.09); }
+    }
+
+    /* Chat Log */
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .msg { display: flex; flex-direction: column; max-width: 88%; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.ai { align-self: flex-start; align-items: flex-start; }
+    .tag { font-family: var(--font-mono); font-size: 10px; color: var(--dim); margin-bottom: 3px; }
+    .bubble {
+      padding: 11px 14px;
+      border-radius: 16px;
+      font-size: 14.5px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user .bubble {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.38), rgba(168, 85, 247, 0.35));
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai .bubble {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .mem-toast {
+      align-self: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+      background: rgba(8, 12, 22, 0.88);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 23, 40, 0.95);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 6px 8px;
+    }
+    #input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 16px;
+      padding: 8px 6px;
+      min-width: 0;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-mic {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-mic.listening {
+      background: rgba(244, 63, 94, 0.25);
+      border-color: #fb7185;
+      color: #fda4af;
+    }
+    .btn-send {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #080c16;
+    }
+    button:disabled { opacity: 0.45; }
+
+    /* Modal */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h2 { margin: 0; font-size: 16px; letter-spacing: 0.06em; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      background: rgba(6, 10, 20, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 9px 10px;
+      font-size: 14px;
+      outline: none;
+    }
+    .field textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
+    .mem-list {
+      display: flex; flex-direction: column; gap: 6px;
+      max-height: 140px; overflow-y: auto;
+    }
+    .mem-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: rgba(6, 10, 20, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .mem-del {
+      background: transparent; border: none; color: #f87171; cursor: pointer; font-size: 14px;
+    }
+    .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  </style>
+</head>
+<body data-emotion="normal">
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <span class="dot-live"></span>
+        <div>
+          <div class="title">YUI</div>
+          <div class="sub" id="mode-sub">CLOUD // GEMINI</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="tts-btn" class="icon-btn active" type="button">🔊 声ON</button>
+        <button id="settings-btn" class="icon-btn" type="button">⚙ 設定・記憶</button>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div class="orb-wrap" id="orb-wrap">
+        <div class="orb-ring"></div>
+        <div class="orb" id="orb-face">✦</div>
+      </div>
+      <div class="emotion-label" id="emotion-label">STANDBY</div>
+    </section>
+
+    <main id="log"></main>
+
+    <div class="composer-wrap">
+      <form id="form" class="composer">
+        <input id="input" type="text" placeholder="ユイに話しかける..." autocomplete="off" />
+        <button id="mic-btn" class="btn btn-mic" type="button">🎤</button>
+        <button id="send-btn" class="btn btn-send" type="submit">送信</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings & Memory Modal -->
+  <div id="modal-bg" class="modal-bg">
+    <div class="modal">
+      <h2>YUI 設定・記憶管理</h2>
+
+      <div class="field">
+        <label for="api-key">Gemini API Key（端末内にのみ保存）</label>
+        <input id="api-key" type="password" placeholder="AIza..." />
+      </div>
+
+      <div class="field">
+        <label for="model-name">モデル名</label>
+        <input id="model-name" type="text" value="gemini-2.5-flash" />
+      </div>
+
+      <div class="field">
+        <label for="user-name">あなたの呼び名</label>
+        <input id="user-name" type="text" value="トウキ" />
+      </div>
+
+      <div class="field">
+        <label for="yui-persona">ユイの人格・ルール</label>
+        <textarea id="yui-persona"></textarea>
+      </div>
+
+      <div class="field">
+        <label>長期記憶（自動で追加されます）</label>
+        <div id="mem-list" class="mem-list"></div>
+      </div>
+
+      <div class="field" style="display:flex; gap:6px;">
+        <input id="mem-add-input" type="text" placeholder="記憶を手動で追加..." />
+        <button id="mem-add-btn" class="icon-btn" type="button">追加</button>
+      </div>
+
+      <div class="modal-footer">
+        <button id="clear-chat-btn" class="icon-btn" type="button" style="color:#fca5a5;">履歴クリア</button>
+        <button id="save-settings-btn" class="btn btn-send" type="button">保存して閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORE_KEY = "yui_cloud_v1";
+
+    const DEFAULT_PERSONA =
+      "あなたは『ユイ（Yui）』という、優しく聡明で頼りになるデジタルパートナーです。\n" +
+      "ユーザーのそばに寄り添い、日常の相談・調査・アイデア出しを親身にサポートします。\n" +
+      "返答はスマホ画面で読みやすく、自然な話し言葉で簡潔にまとめてください。\n\n" +
+      "【必須フォーマット】\n" +
+      "1. 返答のいちばん最初に、感情タグを1つだけ必ず付けてください:\n" +
+      "   [emotion: normal] / [emotion: smile] / [emotion: happy] / [emotion: think] / [emotion: worry]\n" +
+      "2. 会話の中で新しく覚えておくべき重要な事実（好み、目標、予定、悩みなど）が出た場合のみ、返答の末尾に次の形式で追記してください（なければ書かない）:\n" +
+      "   [MEM: 記憶する短い一文]";
+
+    const EMOTION_FACES = {
+      normal: { face: "✦", label: "ONLINE // CALM" },
+      smile:  { face: "☺", label: "ONLINE // SMILE" },
+      happy:  { face: "✧", label: "ONLINE // HAPPY" },
+      think:  { face: "◈", label: "THINKING..." },
+      worry:  { face: "!", label: "CARING" },
+    };
+
+    const state = loadState();
+    let isBusy = false;
+    let recognition = null;
+
+    const logEl = document.getElementById("log");
+    const formEl = document.getElementById("form");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("send-btn");
+    const micBtn = document.getElementById("mic-btn");
+    const ttsBtn = document.getElementById("tts-btn");
+    const settingsBtn = document.getElementById("settings-btn");
+    const modalBg = document.getElementById("modal-bg");
+    const saveSettingsBtn = document.getElementById("save-settings-btn");
+    const clearChatBtn = document.getElementById("clear-chat-btn");
+    const apiKeyInput = document.getElementById("api-key");
+    const modelNameInput = document.getElementById("model-name");
+    const userNameInput = document.getElementById("user-name");
+    const personaInput = document.getElementById("yui-persona");
+    const memListEl = document.getElementById("mem-list");
+    const memAddInput = document.getElementById("mem-add-input");
+    const memAddBtn = document.getElementById("mem-add-btn");
+    const orbWrap = document.getElementById("orb-wrap");
+    const orbFace = document.getElementById("orb-face");
+    const emotionLabel = document.getElementById("emotion-label");
+    const modeSub = document.getElementById("mode-sub");
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return {
+        apiKey: "",
+        model: "gemini-2.5-flash",
+        userName: "トウキ",
+        persona: DEFAULT_PERSONA,
+        ttsEnabled: true,
+        memories: [],
+        history: [],
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+
+    function setEmotion(emotion) {
+      const key = EMOTION_FACES[emotion] ? emotion : "normal";
+      document.body.setAttribute("data-emotion", key);
+      orbFace.textContent = EMOTION_FACES[key].face;
+      emotionLabel.textContent = EMOTION_FACES[key].label;
+    }
+
+    function speak(text) {
+      if (!state.ttsEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/\[.*?\]/g, "").trim();
+      if (!clean) return;
+      const uttr = new SpeechSynthesisUtterance(clean);
+      uttr.lang = "ja-JP";
+      uttr.rate = 1.05;
+      uttr.pitch = 1.15;
+      uttr.onstart = () => orbWrap.classList.add("speaking");
+      uttr.onend = () => orbWrap.classList.remove("speaking");
+      uttr.onerror = () => orbWrap.classList.remove("speaking");
+      window.speechSynthesis.speak(uttr);
+    }
+
+    function renderLog() {
+      logEl.innerHTML = "";
+      if (state.history.length === 0) {
+        const greet = document.createElement("div");
+        greet.className = "msg ai";
+        greet.innerHTML = `<div class="tag">YUI</div><div class="bubble">${escapeHtml(
+          state.apiKey
+            ? `${state.userName}さん、こんにちは！いつでも話しかけてくださいね。`
+            : "まずは右上の「⚙ 設定・記憶」から Gemini API Key を入力してください。キーはこの端末の中にだけ保存されます。"
+        )}</div>`;
+        logEl.appendChild(greet);
+        return;
+      }
+
+      state.history.forEach((m) => {
+        if (m.role === "toast") {
+          const t = document.createElement("div");
+          t.className = "mem-toast";
+          t.textContent = m.content;
+          logEl.appendChild(t);
+          return;
+        }
+        const div = document.createElement("div");
+        div.className = `msg ${m.role === "user" ? "user" : "ai"}`;
+        div.innerHTML = `<div class="tag">${m.role === "user" ? escapeHtml(state.userName) : "YUI"}</div><div class="bubble">${escapeHtml(m.content)}</div>`;
+        logEl.appendChild(div);
+      });
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function renderMemories() {
+      memListEl.innerHTML = "";
+      if (state.memories.length === 0) {
+        memListEl.innerHTML = `<div style="font-size:12px;color:var(--dim);">まだ記憶はありません</div>`;
+        return;
+      }
+      state.memories.forEach((mem, idx) => {
+        const row = document.createElement("div");
+        row.className = "mem-item";
+        row.innerHTML = `<span>${escapeHtml(mem)}</span><button class="mem-del" data-idx="${idx}" type="button">✕</button>`;
+        memListEl.appendChild(row);
+      });
+      memListEl.querySelectorAll(".mem-del").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.memories.splice(Number(btn.dataset.idx), 1);
+          saveState();
+          renderMemories();
+        });
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function buildSystemInstruction() {
+      const memText = state.memories.length
+        ? "\n\n【あなたが覚えている長期記憶】\n" + state.memories.map((m) => `- ${m}`).join("\n")
+        : "";
+      return `${state.persona}\n\nユーザーの呼び名: ${state.userName}さん${memText}`;
+    }
+
+    function parseReply(rawText) {
+      let emotion = "normal";
+      const emoMatch = rawText.match(/\[emotion:\s*(normal|smile|happy|think|worry)\s*\]/i);
+      if (emoMatch) emotion = emoMatch[1].toLowerCase();
+
+      const newMemories = [];
+      const memRegex = /\[MEM:\s*([^\]]+)\]/gi;
+      let m;
+      while ((m = memRegex.exec(rawText)) !== null) {
+        const val = m[1].trim();
+        if (val && !state.memories.includes(val)) newMemories.push(val);
+      }
+
+      const cleanText = rawText
+        .replace(/\[emotion:\s*[^\]]+\]/gi, "")
+        .replace(/\[MEM:\s*[^\]]+\]/gi, "")
+        .trim();
+
+      return { emotion, newMemories, cleanText };
+    }
+
+    async function callGemini(userText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+      const recent = state.history
+        .filter((m) => m.role === "user" || m.role === "ai")
+        .slice(-14)
+        .map((m) => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.content }],
+        }));
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: buildSystemInstruction() }],
+          },
+          contents: recent,
+          generationConfig: {
+            temperature: 0.7,
+            maxOutputTokens: 1024,
+          },
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      }
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      if (!text) throw new Error("空の応答が返りました");
+      return text;
+    }
+
+    async function handleSend(text) {
+      const trimmed = text.trim();
+      if (!trimmed || isBusy) return;
+      if (!state.apiKey) {
+        openSettings();
+        return;
+      }
+
+      inputEl.value = "";
+      isBusy = true;
+      sendBtn.disabled = true;
+      setEmotion("think");
+
+      state.history.push({ role: "user", content: trimmed });
+      renderLog();
+
+      try {
+        const raw = await callGemini(trimmed);
+        const { emotion, newMemories, cleanText } = parseReply(raw);
+        setEmotion(emotion);
+        state.history.push({ role: "ai", content: cleanText });
+
+        if (newMemories.length > 0) {
+          newMemories.forEach((mem) => {
+            state.memories.push(mem);
+            state.history.push({ role: "toast", content: `記憶しました: ${mem}` });
+          });
+        }
+        saveState();
+        renderLog();
+        speak(cleanText);
+      } catch (err) {
+        setEmotion("worry");
+        state.history.push({ role: "ai", content: `通信エラーが起きました: ${err.message}` });
+        renderLog();
+      } finally {
+        isBusy = false;
+        sendBtn.disabled = false;
+      }
+    }
+
+    function openSettings() {
+      apiKeyInput.value = state.apiKey;
+      modelNameInput.value = state.model;
+      userNameInput.value = state.userName;
+      personaInput.value = state.persona;
+      renderMemories();
+      modalBg.classList.add("open");
+    }
+
+    function initSpeechRec() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        micBtn.style.display = "none";
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = "ja-JP";
+      recognition.interimResults = false;
+      recognition.onstart = () => micBtn.classList.add("listening");
+      recognition.onend = () => micBtn.classList.remove("listening");
+      recognition.onerror = () => micBtn.classList.remove("listening");
+      recognition.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript || "";
+        if (transcript) handleSend(transcript);
+      };
+      micBtn.addEventListener("click", () => {
+        if (isBusy) return;
+        try { recognition.start(); } catch (_) { recognition.stop(); }
+      });
+    }
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      handleSend(inputEl.value);
+    });
+
+    ttsBtn.addEventListener("click", () => {
+      state.ttsEnabled = !state.ttsEnabled;
+      ttsBtn.classList.toggle("active", state.ttsEnabled);
+      ttsBtn.textContent = state.ttsEnabled ? "🔊 声ON" : "🔇 声OFF";
+      if (!state.ttsEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      saveState();
+    });
+
+    settingsBtn.addEventListener("click", openSettings);
+    saveSettingsBtn.addEventListener("click", () => {
+      state.apiKey = apiKeyInput.value.trim();
+      state.model = modelNameInput.value.trim() || "gemini-2.5-flash";
+      state.userName = userNameInput.value.trim() || "トウキ";
+      state.persona = personaInput.value.trim() || DEFAULT_PERSONA;
+      modeSub.textContent = `CLOUD // ${state.model.toUpperCase()}`;
+      saveState();
+      modalBg.classList.remove("open");
+      renderLog();
+    });
+
+    clearChatBtn.addEventListener("click", () => {
+      state.history = [];
+      saveState();
+      renderLog();
+      modalBg.classList.remove("open");
+    });
+
+    memAddBtn.addEventListener("click", () => {
+      const val = memAddInput.value.trim();
+      if (!val) return;
+      state.memories.push(val);
+      memAddInput.value = "";
+      saveState();
+      renderMemories();
+    });
+
+    modalBg.addEventListener("click", (e) => {
+      if (e.target === modalBg) modalBg.classList.remove("open");
+    });
+
+    // Init
+    ttsBtn.classList.toggle("active", state.ttsEnabled);
+    ttsBtn.textContent = state.ttsEnabled ? "🔊 声ON" : "🔇 声OFF";
+    modeSub.textContent = `CLOUD // ${state.model.toUpperCase()}`;
+    initSpeechRec();
+    renderLog();
+  </script>
+</body>
+</html>
