@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ユイ" />
+  <title>ユイ - パーソナルAIアシスタント</title>
+  <style>
+    :root {
+      --bg: #080c16;
+      --panel: #101728;
+      --card: rgba(12, 18, 34, 0.78);
+      --border: rgba(167, 139, 250, 0.28);
+      --border-strong: rgba(192, 132, 252, 0.6);
+      --text: #f8fafc;
+      --muted: #c4b5fd;
+      --dim: #94a3b8;
+      --accent: #c084fc;
+      --accent-2: #60a5fa;
+      --aura-1: rgba(168, 85, 247, 0.24);
+      --aura-2: rgba(59, 130, 246, 0.14);
+      --vignette: rgba(8, 12, 22, 0.42);
+      --font-sans: "Hiragino Sans", "Yu Gothic UI", "Segoe UI", system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    body[data-emotion="smile"] {
+      --accent: #f472b6;
+      --accent-2: #fbbf24;
+      --aura-1: rgba(244, 114, 182, 0.34);
+      --aura-2: rgba(251, 191, 36, 0.2);
+      --vignette: rgba(24, 10, 26, 0.28);
+    }
+    body[data-emotion="happy"] {
+      --accent: #fb7185;
+      --accent-2: #fde047;
+      --aura-1: rgba(251, 113, 133, 0.42);
+      --aura-2: rgba(253, 224, 71, 0.26);
+      --vignette: rgba(28, 12, 24, 0.22);
+    }
+    body[data-emotion="think"] {
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --aura-1: rgba(56, 189, 248, 0.32);
+      --aura-2: rgba(129, 140, 248, 0.22);
+      --vignette: rgba(6, 16, 36, 0.48);
+    }
+    body[data-emotion="worry"] {
+      --accent: #fb923c;
+      --accent-2: #64748b;
+      --aura-1: rgba(251, 146, 60, 0.22);
+      --aura-2: rgba(30, 41, 59, 0.55);
+      --vignette: rgba(9, 11, 18, 0.62);
+    }
+    body[data-emotion="shy"] {
+      --accent: #fda4af;
+      --accent-2: #e879f9;
+      --aura-1: rgba(251, 113, 133, 0.38);
+      --aura-2: rgba(232, 121, 249, 0.22);
+      --vignette: rgba(34, 10, 22, 0.35);
+    }
+    body[data-emotion="surprise"] {
+      --accent: #facc15;
+      --accent-2: #38bdf8;
+      --aura-1: rgba(250, 204, 21, 0.38);
+      --aura-2: rgba(56, 189, 248, 0.24);
+      --vignette: rgba(10, 14, 28, 0.32);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+
+    .app {
+      position: relative;
+      height: 100dvh;
+      max-width: 780px;
+      margin: 0 auto;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 42%, var(--aura-1), transparent 58%),
+        radial-gradient(circle at 75% 80%, var(--aura-2), transparent 50%),
+        var(--bg);
+      transition: background 0.5s ease;
+    }
+
+    /* 背景の全身立ち絵レイヤー（疑似Live2D 2枚クロスフェード） */
+    .stage-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .avatar-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 150px;
+      transform-origin: 50% 100%;
+      animation: idle-breathe 4.4s ease-in-out infinite;
+      transition: transform 0.35s ease;
+    }
+    .avatar-layer {
+      display: none;
+      position: absolute;
+      bottom: 150px;
+      width: auto;
+      max-width: 96vw;
+      height: 62dvh;
+      max-height: 62dvh;
+      object-fit: contain;
+      object-position: bottom center;
+      opacity: 0;
+      transform-origin: 50% 100%;
+      filter: drop-shadow(0 0 26px var(--aura-1));
+      transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+      will-change: opacity, transform;
+      backface-visibility: hidden;
+    }
+    .avatar-box.has-img .avatar-layer { display: block; }
+    .avatar-layer.is-visible { opacity: 1; }
+    .avatar-box.has-img .orb-wrap { display: none; }
+
+    body[data-emotion="smile"] .avatar-box { animation: smile-sway 3.2s ease-in-out infinite; }
+    body[data-emotion="happy"] .avatar-box { animation: happy-hop 1.4s ease-in-out infinite; }
+    body[data-emotion="think"] .avatar-box { animation: think-tilt 3.8s ease-in-out infinite; }
+    body[data-emotion="worry"] .avatar-box { animation: worry-tremor 2.6s ease-in-out infinite; }
+    body[data-emotion="worry"] .avatar-layer {
+      filter: drop-shadow(0 0 18px rgba(15, 23, 42, 0.85)) brightness(0.92);
+    }
+    body[data-emotion="shy"] .avatar-box { animation: shy-lean 3.4s ease-in-out infinite; }
+    body[data-emotion="surprise"] .avatar-box { animation: surprise-pop 0.55s ease-out; }
+
+    .avatar-box.speaking .avatar-layer.is-visible {
+      animation: live2d-talk 0.28s ease-in-out infinite alternate;
+    }
+
+    .orb-wrap {
+      position: relative;
+      align-self: center;
+      margin-bottom: 140px;
+      width: 120px; height: 120px;
+      display: grid; place-items: center;
+    }
+    .orb {
+      width: 92px; height: 92px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #fff, var(--accent) 58%, var(--accent-2));
+      box-shadow: 0 0 36px var(--accent);
+      display: grid; place-items: center;
+      font-size: 34px;
+    }
+    .orb-ring {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      animation: spin 10s linear infinite;
+      border-top-color: transparent;
+      border-left-color: transparent;
+    }
+
+    /* 上部は透明にして目元・頭頂部を隠さない */
+    .screen-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        linear-gradient(
+          to bottom,
+          transparent 0%,
+          transparent 26%,
+          var(--vignette) 66%,
+          rgba(8, 12, 22, 0.94) 100%
+        );
+      transition: background 0.5s ease;
+    }
+
+    @keyframes idle-breathe { 0%, 100% { transform: scale(1) translateY(0); } 50% { transform: scale(1.012) translateY(-6px); } }
+    @keyframes smile-sway { 0%, 100% { transform: rotate(0deg) translateY(0); } 50% { transform: rotate(1.1deg) translateY(-8px); } }
+    @keyframes happy-hop { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-14px) scale(1.02); } }
+    @keyframes think-tilt { 0%, 100% { transform: rotate(-1.5deg) translateY(0); } 50% { transform: rotate(0.8deg) translateY(-4px); } }
+    @keyframes worry-tremor { 0%, 100% { transform: translateX(0) translateY(2px); } 50% { transform: translateX(-3px) translateY(5px); } }
+    @keyframes shy-lean { 0%, 100% { transform: rotate(-2deg) scale(0.99); } 50% { transform: rotate(-3.2deg) scale(1.01); } }
+    @keyframes surprise-pop { 0% { transform: scale(0.95); } 50% { transform: scale(1.05) translateY(-10px); } 100% { transform: scale(1); } }
+    @keyframes live2d-talk {
+      0%   { transform: translateY(0) scaleX(1) scaleY(1); }
+      100% { transform: translateY(-4px) scaleX(1.012) scaleY(0.993); }
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ヘッダー（透明寄り＆ボタン折り返し防止） */
+    .header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      background: linear-gradient(to bottom, rgba(8, 12, 22, 0.35), transparent);
+      backdrop-filter: none;
+    }
+    .header-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .dot-live {
+      width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
+    }
+    .title { font-weight: 800; letter-spacing: 0.08em; font-size: 16px; white-space: nowrap; }
+    .sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .emotion-badge {
+      margin-left: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+    }
+    .header-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+    .icon-btn.active {
+      background: rgba(192, 132, 252, 0.22);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* オーバーレイUI */
+    .overlay-ui {
+      position: relative;
+      z-index: 10;
+      height: calc(100dvh - 64px - env(safe-area-inset-top));
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      pointer-events: none;
+    }
+
+    #log {
+      max-height: 36dvh;
+      overflow-y: auto;
+      padding: 24px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+      -webkit-overflow-scrolling: touch;
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 100%);
+    }
+    .msg { display: flex; flex-direction: column; max-width: 88%; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.ai { align-self: flex-start; align-items: flex-start; }
+    .tag {
+      font-size: 10.5px;
+      color: var(--text);
+      opacity: 0.85;
+      margin-bottom: 2px;
+      font-weight: 700;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .bubble {
+      padding: 10px 13px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+    .bubble strong { color: var(--accent); font-weight: 700; }
+    .bubble .inline-code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      padding: 1px 5px;
+      background: rgba(6, 10, 20, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--muted);
+    }
+    .msg.user .bubble {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.65), rgba(168, 85, 247, 0.62));
+      border: 1px solid rgba(192, 132, 252, 0.55);
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai .bubble {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .mem-toast {
+      align-self: center;
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 12px;
+    }
+
+    /* 入力欄 */
+    .composer-wrap {
+      padding: 6px 12px calc(12px + env(safe-area-inset-bottom));
+      pointer-events: auto;
+    }
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(12, 18, 34, 0.86);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 5px 8px;
+      backdrop-filter: blur(12px);
+    }
+    #input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 16px;
+      padding: 8px 6px;
+      min-width: 0;
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .btn-mic {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-mic.listening {
+      background: rgba(244, 63, 94, 0.3);
+      border-color: #fb7185;
+      color: #fda4af;
+    }
+    .btn-send {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #080c16;
+    }
+    button:disabled { opacity: 0.45; }
+
+    /* モーダル */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.76);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 490px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h2 { margin: 0; font-size: 16px; }
+    .section-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(6, 10, 20, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .section-title { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      background: rgba(6, 10, 20, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .field textarea { min-height: 84px; resize: vertical; line-height: 1.5; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mem-list { display: flex; flex-direction: column; gap: 6px; max-height: 130px; overflow-y: auto; }
+    .mem-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: rgba(6, 10, 20, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .mem-del { background: transparent; border: none; color: #f87171; cursor: pointer; font-size: 14px; }
+    .modal-footer { display: flex; gap: 8px; justify-content: space-between; margin-top: 4px; }
+    .footer-right { display: flex; gap: 8px; }
+  </style>
+</head>
+<body data-emotion="normal">
+  <div class="app">
+    <div class="stage-bg">
+      <div class="avatar-box" id="avatar-box">
+        <img id="avatar-front" class="avatar-layer" alt="ユイ" decoding="async" />
+        <img id="avatar-back" class="avatar-layer" alt="ユイ" decoding="async" />
+        <div class="orb-wrap">
+          <div class="orb-ring"></div>
+          <div class="orb" id="orb-face">✦</div>
+        </div>
+      </div>
+    </div>
+    <div class="screen-vignette"></div>
+
+    <header class="header">
+      <div class="header-left">
+        <span class="dot-live"></span>
+        <div>
+          <div class="title">ユイ <span class="emotion-badge" id="emotion-label">おだやか</span></div>
+          <div class="sub" id="mode-sub">接続準備中...</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="tts-btn" class="icon-btn active" type="button">🔊 音声</button>
+        <button id="settings-btn" class="icon-btn" type="button">⚙ 設定</button>
+      </div>
+    </header>
+
+    <div class="overlay-ui">
+      <main id="log"></main>
+      <div class="composer-wrap">
+        <form id="form" class="composer">
+          <input id="input" type="text" placeholder="ユイに話しかける..." autocomplete="off" />
+          <button id="mic-btn" class="btn btn-mic" type="button" title="音声入力">🎤</button>
+          <button id="send-btn" class="btn btn-send" type="submit">送信</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定・記憶モーダル -->
+  <div id="modal-bg" class="modal-bg">
+    <div class="modal">
+      <h2>ユイの設定・記憶管理</h2>
+
+      <div class="section-box">
+        <div class="section-title">頭脳（Gemini API）</div>
+        <div class="field">
+          <label for="api-key">Gemini APIキー（端末内保存）</label>
+          <input id="api-key" type="password" placeholder="AIza..." />
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="model-name">モデル名</label>
+            <input id="model-name" type="text" value="gemini-3.5-flash-lite" />
+          </div>
+          <div class="field">
+            <label for="user-name">あなたの呼び名</label>
+            <input id="user-name" type="text" value="トウキ" />
+          </div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-title">声・抑揚設定（外部TTS ＋ 感情別フォールバック）</div>
+        <div class="field">
+          <label for="tts-endpoint">外部TTS エンドポイントURL（空欄なら端末音声のみ）</label>
+          <input id="tts-endpoint" type="url" placeholder="https://example.com/api/tts" />
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="tts-api-key">外部TTS APIキー（任意）</label>
+            <input id="tts-api-key" type="password" placeholder="sk-... / xi-..." />
+          </div>
+          <div class="field">
+            <label for="tts-auth-mode">認証ヘッダ形式</label>
+            <select id="tts-auth-mode">
+              <option value="bearer">Bearer Token</option>
+              <option value="xi">xi-api-key</option>
+              <option value="none">なし</option>
+            </select>
+          </div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="tts-voice-id">外部TTS ボイスID / 話者</label>
+            <input id="tts-voice-id" type="text" placeholder="例: yui_soft" />
+          </div>
+          <div class="field">
+            <label for="browser-voice">端末内ボイス（フォールバック）</label>
+            <select id="browser-voice"></select>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="test-tts-btn" class="icon-btn" type="button">▶ 感情テスト再生</button>
+          <span id="tts-status" style="font-size:11.5px; color:var(--muted);"></span>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <div class="section-title">人格・長期記憶</div>
+        <div class="field">
+          <label for="yui-persona">ユイの性格・話し方ルール</label>
+          <textarea id="yui-persona"></textarea>
+        </div>
+        <div class="field">
+          <label>覚えていること</label>
+          <div id="mem-list" class="mem-list"></div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input id="mem-add-input" type="text" placeholder="覚えてほしいことを手動で追加..." style="flex:1; background:rgba(6,10,20,0.9); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:8px 10px; font-size:13.5px;" />
+          <button id="mem-add-btn" class="icon-btn" type="button" style="flex-shrink:0;">追加</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="clear-chat-btn" class="icon-btn" type="button" style="color:#fca5a5;">履歴を消す</button>
+        <div class="footer-right">
+          <button id="cancel-settings-btn" class="icon-btn" type="button">閉じる</button>
+          <button id="save-settings-btn" class="btn btn-send" type="button">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORE_KEY = "yui_cloud_v1";
+
+    const DEFAULT_PERSONA =
+      "あなたは『ユイ（Yui）』という、優しく聡明で頼りになるデジタルパートナーです。\n" +
+      "ユーザーのそばに寄り添い、日常の相談・調査・アイデア出しを親身にサポートします。\n" +
+      "返答はスマホ画面で読みやすく、自然な話し言葉で簡潔にまとめてください。\n\n" +
+      "【必須フォーマット】\n" +
+      "1. 返答のいちばん最初に、感情タグを1つだけ必ず付けてください:\n" +
+      "   [emotion: normal] / [emotion: smile] / [emotion: happy] / [emotion: think] / [emotion: worry] / [emotion: shy] / [emotion: surprise]\n" +
+      "2. 会話の中で新しく覚えておくべき重要な事実（好み、目標、予定、悩みなど）が出た場合のみ、返答の末尾に次の形式で追記してください（なければ書かない）:\n" +
+      "   [MEM: 記憶する短い一文]";
+
+    const ASSETS = {
+      blink: {
+        normal:   "images/yui_normal_blink.png",
+        smile:    "images/yui_normal_blink.png",
+        happy:    "images/yui_normal_blink.png",
+        think:    "images/yui_normal_blink.png",
+        worry:    "images/yui_worry_blink.png",
+        shy:      "images/yui_shy_blink.png",
+        surprise: null,
+      },
+      talk: {
+        normal:   "images/yui_normal_talk.png",
+        smile:    "images/yui_normal_talk.png",
+        happy:    "images/yui_normal_talk.png",
+        think:    "images/yui_normal_talk.png",
+        worry:    "images/yui_worry_talk.png",
+        shy:      "images/yui_shy_talk.png",
+        surprise: null,
+      },
+    };
+
+    const EMOTION_MAP = {
+      normal:   { face: "✦", label: "おだやか",       img: "images/yui_normal.png",   rate: 1.03, pitch: 1.15 },
+      smile:    { face: "☺", label: "笑顔",           img: "images/yui_smile.png",    rate: 1.10, pitch: 1.24 },
+      happy:    { face: "✧", label: "うれしい",       img: "images/yui_happy.png",    rate: 1.16, pitch: 1.32 },
+      think:    { face: "◈", label: "考え中...",      img: "images/yui_think.png",    rate: 0.94, pitch: 1.06 },
+      worry:    { face: "!", label: "心配・確認中",   img: "images/yui_worry.png",    rate: 0.92, pitch: 1.00 },
+      shy:      { face: "♡", label: "照れ・はずかしい", img: "images/yui_shy.png",      rate: 0.97, pitch: 1.22 },
+      surprise: { face: "?", label: "びっくり",       img: "images/yui_surprise.png", rate: 1.20, pitch: 1.35 },
+    };
+
+    const state = loadState();
+    let isBusy = false;
+    let recognition = null;
+    let currentAudio = null;
+    let ttsSeq = 0;
+
+    let currentEmotion = "normal";
+    let isSpeaking = false;
+    let isBlinking = false;
+    let isMouthOpen = false;
+    let blinkTimer = null;
+    let mouthTimer = null;
+    let hasAnyAvatarImage = false;
+    const loadedSrcSet = new Set();
+    const preloadCache = new Map();
+
+    const logEl = document.getElementById("log");
+    const formEl = document.getElementById("form");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("send-btn");
+    const micBtn = document.getElementById("mic-btn");
+    const ttsBtn = document.getElementById("tts-btn");
+    const settingsBtn = document.getElementById("settings-btn");
+    const modalBg = document.getElementById("modal-bg");
+    const saveSettingsBtn = document.getElementById("save-settings-btn");
+    const cancelSettingsBtn = document.getElementById("cancel-settings-btn");
+    const clearChatBtn = document.getElementById("clear-chat-btn");
+    const apiKeyInput = document.getElementById("api-key");
+    const modelNameInput = document.getElementById("model-name");
+    const userNameInput = document.getElementById("user-name");
+    const ttsEndpointInput = document.getElementById("tts-endpoint");
+    const ttsApiKeyInput = document.getElementById("tts-api-key");
+    const ttsAuthModeInput = document.getElementById("tts-auth-mode");
+    const ttsVoiceIdInput = document.getElementById("tts-voice-id");
+    const browserVoiceSelect = document.getElementById("browser-voice");
+    const testTtsBtn = document.getElementById("test-tts-btn");
+    const ttsStatusEl = document.getElementById("tts-status");
+    const personaInput = document.getElementById("yui-persona");
+    const memListEl = document.getElementById("mem-list");
+    const memAddInput = document.getElementById("mem-add-input");
+    const memAddBtn = document.getElementById("mem-add-btn");
+    const avatarBox = document.getElementById("avatar-box");
+    const avatarFront = document.getElementById("avatar-front");
+    const avatarBack = document.getElementById("avatar-back");
+    let activeLayer = avatarFront;
+    let standbyLayer = avatarBack;
+    const orbFace = document.getElementById("orb-face");
+    const emotionLabel = document.getElementById("emotion-label");
+    const modeSub = document.getElementById("mode-sub");
+
+    async function preloadAvatarAssets() {
+      const urls = Array.from(new Set([
+        ...Object.values(EMOTION_MAP).map((e) => e.img),
+        ...Object.values(ASSETS.blink).filter(Boolean),
+        ...Object.values(ASSETS.talk).filter(Boolean),
+      ]));
+
+      await Promise.all(urls.map(async (src) => {
+        if (preloadCache.has(src)) return;
+        const img = new Image();
+        img.decoding = "async";
+        preloadCache.set(src, img);
+
+        const done = new Promise((resolve) => {
+          img.onload = async () => {
+            loadedSrcSet.add(src);
+            hasAnyAvatarImage = true;
+            avatarBox.classList.add("has-img");
+            if (typeof img.decode === "function") {
+              try { await img.decode(); } catch (_) {}
+            }
+            resolve();
+          };
+          img.onerror = () => resolve();
+        });
+        img.src = src;
+        await done;
+      }));
+      refreshAvatarFrame(true);
+    }
+
+    function getDesiredAvatarSrc() {
+      const base = (EMOTION_MAP[currentEmotion] || EMOTION_MAP.normal).img;
+      const blinkSrc = ASSETS.blink[currentEmotion];
+      const talkSrc = ASSETS.talk[currentEmotion];
+
+      if (isBlinking && blinkSrc && loadedSrcSet.has(blinkSrc)) return blinkSrc;
+      if (isSpeaking && isMouthOpen && talkSrc && loadedSrcSet.has(talkSrc)) return talkSrc;
+      return base;
+    }
+
+    function crossfadeTo(src, instant = false) {
+      if (!src) return;
+      if (activeLayer.dataset.src === src && activeLayer.classList.contains("is-visible")) return;
+
+      const target = standbyLayer;
+      const prev = activeLayer;
+
+      const applySwap = () => {
+        hasAnyAvatarImage = true;
+        avatarBox.classList.add("has-img");
+        if (instant) {
+          prev.style.transition = "none";
+          target.style.transition = "none";
+        } else {
+          prev.style.transition = "";
+          target.style.transition = "";
+        }
+        target.classList.add("is-visible");
+        prev.classList.remove("is-visible");
+        activeLayer = target;
+        standbyLayer = prev;
+        if (instant) {
+          requestAnimationFrame(() => {
+            target.style.transition = "";
+            prev.style.transition = "";
+          });
+        }
+      };
+
+      if (target.dataset.src === src && target.complete && target.naturalWidth > 0) {
+        loadedSrcSet.add(src);
+        applySwap();
+        return;
+      }
+
+      target.onload = () => {
+        loadedSrcSet.add(src);
+        applySwap();
+      };
+      target.onerror = () => {
+        if (!hasAnyAvatarImage) avatarBox.classList.remove("has-img");
+      };
+      target.dataset.src = src;
+      target.src = src;
+    }
+
+    function refreshAvatarFrame(instant = false) {
+      crossfadeTo(getDesiredAvatarSrc(), instant);
+    }
+
+    function scheduleBlink() {
+      clearTimeout(blinkTimer);
+      const delay = 2400 + Math.random() * 3400;
+      blinkTimer = setTimeout(() => {
+        const blinkSrc = ASSETS.blink[currentEmotion];
+        if (currentEmotion !== "surprise" && !isMouthOpen && blinkSrc && loadedSrcSet.has(blinkSrc)) {
+          isBlinking = true;
+          refreshAvatarFrame(true);
+          setTimeout(() => {
+            isBlinking = false;
+            refreshAvatarFrame(true);
+            scheduleBlink();
+          }, 135);
+        } else {
+          scheduleBlink();
+        }
+      }, delay);
+    }
+
+    function setSpeakingState(speaking) {
+      isSpeaking = speaking;
+      avatarBox.classList.toggle("speaking", speaking);
+      clearInterval(mouthTimer);
+      mouthTimer = null;
+
+      if (speaking) {
+        isMouthOpen = true;
+        refreshAvatarFrame(true);
+        mouthTimer = setInterval(() => {
+          if (!isSpeaking) return;
+          isMouthOpen = !isMouthOpen;
+          refreshAvatarFrame(true);
+        }, 170);
+      } else {
+        isMouthOpen = false;
+        refreshAvatarFrame(false);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.persona || !parsed.persona.includes("shy")) parsed.persona = DEFAULT_PERSONA;
+          return {
+            apiKey: "",
+            model: "gemini-3.5-flash-lite",
+            userName: "トウキ",
+            persona: DEFAULT_PERSONA,
+            ttsEnabled: true,
+            ttsEndpoint: "",
+            ttsApiKey: "",
+            ttsAuthMode: "bearer",
+            ttsVoiceId: "",
+            browserVoiceName: "",
+            memories: [],
+            history: [],
+            ...parsed,
+          };
+        }
+      } catch (_) {}
+      return {
+        apiKey: "",
+        model: "gemini-3.5-flash-lite",
+        userName: "トウキ",
+        persona: DEFAULT_PERSONA,
+        ttsEnabled: true,
+        ttsEndpoint: "",
+        ttsApiKey: "",
+        ttsAuthMode: "bearer",
+        ttsVoiceId: "",
+        browserVoiceName: "",
+        memories: [],
+        history: [],
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+
+    function setEmotion(emotion) {
+      const key = EMOTION_MAP[emotion] ? emotion : "normal";
+      const info = EMOTION_MAP[key];
+      currentEmotion = key;
+      document.body.setAttribute("data-emotion", key);
+      orbFace.textContent = info.face;
+      emotionLabel.textContent = info.label;
+      refreshAvatarFrame(false);
+    }
+
+    function updateStatusText() {
+      const ttsTag = state.ttsEndpoint ? "外部TTS" : "端末音声";
+      modeSub.textContent = state.apiKey ? `オンライン・${state.model}・${ttsTag}` : "APIキー未設定";
+    }
+
+    function stopSpeaking() {
+      ttsSeq++;
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        currentAudio = null;
+      }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      setSpeakingState(false);
+    }
+
+    function pickBestJapaneseVoice(voices, preferredName) {
+      if (!voices || !voices.length) return null;
+      if (preferredName) {
+        const exact = voices.find((v) => v.name === preferredName);
+        if (exact) return exact;
+      }
+      const ja = voices.filter((v) => /^ja(-|_|$)/i.test(v.lang));
+      const pool = ja.length ? ja : voices;
+
+      const score = (v) => {
+        const n = `${v.name} ${v.voiceURI}`.toLowerCase();
+        let s = 0;
+        if (/natural|neural|premium|enhanced|online|google/i.test(n)) s += 40;
+        if (/kyoko|nanami|ayumi|haruka|mizuki|sayaka|aoi|female|woman/i.test(n)) s += 30;
+        if (v.localService === false) s += 10;
+        if (/otoya|hattori|ichiro|keita|male|man/i.test(n)) s -= 25;
+        return s;
+      };
+
+      return [...pool].sort((a, b) => score(b) - score(a))[0] || null;
+    }
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      const jaVoices = voices.filter((v) => /^ja(-|_|$)/i.test(v.lang));
+      const list = jaVoices.length ? jaVoices : voices;
+      const best = pickBestJapaneseVoice(voices, state.browserVoiceName);
+      const prev = browserVoiceSelect.value || state.browserVoiceName;
+      browserVoiceSelect.innerHTML = `<option value="">自動選択（推奨）</option>`;
+      list.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})${best && best.name === v.name ? " ★" : ""}`;
+        browserVoiceSelect.appendChild(opt);
+      });
+      if (prev) browserVoiceSelect.value = prev;
+    }
+
+    function normalizeForSpeech(raw) {
+      return String(raw || "")
+        .replace(/\[[^\]]*\]/g, " ")
+        .replace(/```[\s\S]*?```/g, "コードは画面を見てね。")
+        .replace(/[*_`~#]/g, "")
+        .replace(/https?:\/\/\S+/g, "リンク")
+        .replace(/[\/\\|]+/g, "、")
+        .replace(/([！!？?])\1+/g, "$1")
+        .replace(/…{2,}/g, "…")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function splitSpeechChunks(text) {
+      const cleaned = normalizeForSpeech(text);
+      if (!cleaned) return [];
+
+      const rough = cleaned
+        .split(/(?<=[。！？!?…\n])/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const chunks = [];
+      for (const seg of rough) {
+        if (seg.length <= 34) {
+          chunks.push(seg);
+          continue;
+        }
+        const parts = seg.split(/(?<=[、,])/).map((s) => s.trim()).filter(Boolean);
+        let buf = "";
+        for (const p of parts) {
+          if ((buf + p).length > 38 && buf) {
+            chunks.push(buf);
+            buf = p;
+          } else {
+            buf = buf ? `${buf}${p}` : p;
+          }
+        }
+        if (buf) chunks.push(buf);
+      }
+      return chunks;
+    }
+
+    function calcChunkProsody(chunk, emotion, isLastInSentence) {
+      const base = EMOTION_MAP[emotion] || EMOTION_MAP.normal;
+      let rate = base.rate;
+      let pitch = base.pitch;
+      let pauseMs = isLastInSentence ? 220 : 90;
+
+      if (/[？?]$/.test(chunk)) {
+        pitch += 0.14;
+        rate -= 0.03;
+        pauseMs = 260;
+      } else if (/[！!]$/.test(chunk)) {
+        pitch += 0.10;
+        rate += 0.06;
+        pauseMs = 200;
+      } else if (/…$/.test(chunk)) {
+        pitch -= 0.06;
+        rate -= 0.12;
+        pauseMs = 340;
+      } else if (/[、,]$/.test(chunk)) {
+        rate += 0.03;
+        pauseMs = 75;
+      }
+
+      const jitter = (Math.random() - 0.5) * 0.04;
+      return {
+        rate: Math.min(1.5, Math.max(0.65, rate + jitter)),
+        pitch: Math.min(1.75, Math.max(0.7, pitch + jitter)),
+        pauseMs,
+      };
+    }
+
+    function speakFallback(cleanText, emotion, seq) {
+      if (!("speechSynthesis" in window)) return;
+      const voices = window.speechSynthesis.getVoices();
+      const chosen = pickBestJapaneseVoice(voices, state.browserVoiceName);
+      const chunks = splitSpeechChunks(cleanText);
+      if (!chunks.length) return;
+
+      let idx = 0;
+      const playNext = () => {
+        if (seq !== ttsSeq || !state.ttsEnabled) {
+          setSpeakingState(false);
+          return;
+        }
+        if (idx >= chunks.length) {
+          setSpeakingState(false);
+          return;
+        }
+
+        const chunk = chunks[idx++];
+        const isLastInSentence = /[。！？!?…]$/.test(chunk) || idx === chunks.length;
+        const { rate, pitch, pauseMs } = calcChunkProsody(chunk, emotion, isLastInSentence);
+
+        const uttr = new SpeechSynthesisUtterance(chunk);
+        uttr.lang = "ja-JP";
+        if (chosen) uttr.voice = chosen;
+        uttr.rate = rate;
+        uttr.pitch = pitch;
+
+        uttr.onstart = () => { if (seq === ttsSeq) setSpeakingState(true); };
+        uttr.onend = () => {
+          if (seq !== ttsSeq) return;
+          setTimeout(playNext, pauseMs);
+        };
+        uttr.onerror = () => {
+          if (seq !== ttsSeq) return;
+          setTimeout(playNext, pauseMs);
+        };
+        window.speechSynthesis.speak(uttr);
+      };
+
+      playNext();
+    }
+
+    async function speak(text, emotion = "normal") {
+      if (!state.ttsEnabled) return;
+      const clean = normalizeForSpeech(text);
+      if (!clean) return;
+
+      stopSpeaking();
+      const seq = ttsSeq;
+
+      if (state.ttsEndpoint) {
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (state.ttsApiKey) {
+            if (state.ttsAuthMode === "bearer") headers["Authorization"] = `Bearer ${state.ttsApiKey}`;
+            else if (state.ttsAuthMode === "xi") headers["xi-api-key"] = state.ttsApiKey;
+          }
+          const res = await fetch(state.ttsEndpoint, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              text: clean,
+              emotion,
+              voice: state.ttsVoiceId || undefined,
+            }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (seq !== ttsSeq) return;
+
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          currentAudio = audio;
+          audio.onplay = () => { if (seq === ttsSeq) setSpeakingState(true); };
+          audio.onended = () => {
+            URL.revokeObjectURL(url);
+            if (currentAudio === audio) currentAudio = null;
+            setSpeakingState(false);
+          };
+          audio.onerror = () => {
+            URL.revokeObjectURL(url);
+            if (currentAudio === audio) currentAudio = null;
+            setSpeakingState(false);
+          };
+          await audio.play();
+          ttsStatusEl.textContent = "外部TTS再生OK";
+          return;
+        } catch (err) {
+          ttsStatusEl.textContent = `外部TTS失敗→端末音声 (${err.message})`;
+        }
+      }
+      speakFallback(clean, emotion, seq);
+    }
+
+    function formatMarkdown(text) {
+      let html = escapeHtml(text);
+      html = html.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+      html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+      html = html.replace(/(^|\n)[*-]\s+/g, "$1・");
+      return html;
+    }
+
+    function renderLog() {
+      logEl.innerHTML = "";
+      if (state.history.length === 0) {
+        const greet = document.createElement("div");
+        greet.className = "msg ai";
+        greet.innerHTML = `<div class="tag">ユイ</div><div class="bubble">${escapeHtml(
+          state.apiKey
+            ? `${state.userName}さん、こんにちは！いつでも話しかけてくださいね。`
+            : "まずは右上の「⚙ 設定」から Gemini APIキーを入力してください。キーはこの端末の中にだけ保存されます。"
+        )}</div>`;
+        logEl.appendChild(greet);
+        return;
+      }
+
+      state.history.forEach((m) => {
+        if (m.role === "toast") {
+          const t = document.createElement("div");
+          t.className = "mem-toast";
+          t.textContent = m.content;
+          logEl.appendChild(t);
+          return;
+        }
+        const div = document.createElement("div");
+        div.className = `msg ${m.role === "user" ? "user" : "ai"}`;
+        const bodyHtml = m.role === "ai" ? formatMarkdown(m.content) : escapeHtml(m.content);
+        div.innerHTML = `<div class="tag">${m.role === "user" ? escapeHtml(state.userName) : "ユイ"}</div><div class="bubble">${bodyHtml}</div>`;
+        logEl.appendChild(div);
+      });
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function renderMemories() {
+      memListEl.innerHTML = "";
+      if (state.memories.length === 0) {
+        memListEl.innerHTML = `<div style="font-size:12px;color:var(--dim);">まだ覚えていることはありません</div>`;
+        return;
+      }
+      state.memories.forEach((mem, idx) => {
+        const row = document.createElement("div");
+        row.className = "mem-item";
+        row.innerHTML = `<span>${escapeHtml(mem)}</span><button class="mem-del" data-idx="${idx}" type="button" title="削除">✕</button>`;
+        memListEl.appendChild(row);
+      });
+      memListEl.querySelectorAll(".mem-del").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.memories.splice(Number(btn.dataset.idx), 1);
+          saveState();
+          renderMemories();
+        });
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function buildSystemInstruction() {
+      const memText = state.memories.length
+        ? "\n\n【あなたが覚えている長期記憶】\n" + state.memories.map((m) => `- ${m}`).join("\n")
+        : "";
+      return `${state.persona}\n\nユーザーの呼び名: ${state.userName}さん${memText}`;
+    }
+
+    function parseReply(rawText) {
+      let emotion = "normal";
+      const emoMatch = rawText.match(/\[emotion:\s*(normal|smile|happy|think|worry|shy|surprise)\s*\]/i);
+      if (emoMatch) emotion = emoMatch[1].toLowerCase();
+
+      const newMemories = [];
+      const memRegex = /\[MEM:\s*([^\]]+)\]/gi;
+      let m;
+      while ((m = memRegex.exec(rawText)) !== null) {
+        const val = m[1].trim();
+        if (val && !state.memories.includes(val)) newMemories.push(val);
+      }
+
+      const cleanText = rawText
+        .replace(/\[emotion:\s*[^\]]+\]/gi, "")
+        .replace(/\[MEM:\s*[^\]]+\]/gi, "")
+        .trim();
+
+      return { emotion, newMemories, cleanText };
+    }
+
+    async function callGemini() {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+      const recent = state.history
+        .filter((m) => m.role === "user" || m.role === "ai")
+        .slice(-14)
+        .map((m) => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.content }],
+        }));
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: buildSystemInstruction() }] },
+          contents: recent,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `通信エラー (${res.status})`);
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      if (!text) throw new Error("返答が空でした");
+      return text;
+    }
+
+    async function handleSend(text) {
+      const trimmed = text.trim();
+      if (!trimmed || isBusy) return;
+      if (!state.apiKey) {
+        openSettings();
+        return;
+      }
+
+      inputEl.value = "";
+      isBusy = true;
+      sendBtn.disabled = true;
+      setEmotion("think");
+
+      state.history.push({ role: "user", content: trimmed });
+      renderLog();
+
+      try {
+        const raw = await callGemini();
+        const { emotion, newMemories, cleanText } = parseReply(raw);
+        setEmotion(emotion);
+        state.history.push({ role: "ai", content: cleanText });
+
+        if (newMemories.length > 0) {
+          newMemories.forEach((mem) => {
+            state.memories.push(mem);
+            state.history.push({ role: "toast", content: `記憶に追加しました: ${mem}` });
+          });
+        }
+        saveState();
+        renderLog();
+        speak(cleanText, emotion);
+      } catch (err) {
+        setEmotion("worry");
+        state.history.push({ role: "ai", content: `うまく返答できませんでした: ${err.message}` });
+        renderLog();
+      } finally {
+        isBusy = false;
+        sendBtn.disabled = false;
+      }
+    }
+
+    function openSettings() {
+      apiKeyInput.value = state.apiKey;
+      modelNameInput.value = state.model;
+      userNameInput.value = state.userName;
+      ttsEndpointInput.value = state.ttsEndpoint;
+      ttsApiKeyInput.value = state.ttsApiKey;
+      ttsAuthModeInput.value = state.ttsAuthMode || "bearer";
+      ttsVoiceIdInput.value = state.ttsVoiceId || "";
+      populateVoices();
+      browserVoiceSelect.value = state.browserVoiceName || "";
+      personaInput.value = state.persona;
+      ttsStatusEl.textContent = "";
+      renderMemories();
+      modalBg.classList.add("open");
+    }
+
+    function initSpeechRec() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        micBtn.style.display = "none";
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = "ja-JP";
+      recognition.interimResults = false;
+      recognition.onstart = () => { micBtn.classList.add("listening"); micBtn.textContent = "⏹"; };
+      recognition.onend = () => { micBtn.classList.remove("listening"); micBtn.textContent = "🎤"; };
+      recognition.onerror = () => { micBtn.classList.remove("listening"); micBtn.textContent = "🎤"; };
+      recognition.onresult = (e) => {
+        const transcript = e.results?.[0]?.[0]?.transcript || "";
+        if (transcript) handleSend(transcript);
+      };
+      micBtn.addEventListener("click", () => {
+        if (isBusy) return;
+        try { recognition.start(); } catch (_) { recognition.stop(); }
+      });
+    }
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      handleSend(inputEl.value);
+    });
+
+    ttsBtn.addEventListener("click", () => {
+      state.ttsEnabled = !state.ttsEnabled;
+      ttsBtn.classList.toggle("active", state.ttsEnabled);
+      ttsBtn.textContent = state.ttsEnabled ? "🔊 音声" : "🔇 オフ";
+      if (!state.ttsEnabled) stopSpeaking();
+      saveState();
+    });
+
+    testTtsBtn.addEventListener("click", () => {
+      state.ttsEndpoint = ttsEndpointInput.value.trim();
+      state.ttsApiKey = ttsApiKeyInput.value.trim();
+      state.ttsAuthMode = ttsAuthModeInput.value;
+      state.ttsVoiceId = ttsVoiceIdInput.value.trim();
+      state.browserVoiceName = browserVoiceSelect.value;
+      setEmotion("happy");
+      speak("トウキさん、ちゃんと聞こえていますか？いつでも話しかけてくださいね！", "happy");
+    });
+
+    settingsBtn.addEventListener("click", openSettings);
+    cancelSettingsBtn.addEventListener("click", () => { stopSpeaking(); modalBg.classList.remove("open"); });
+    saveSettingsBtn.addEventListener("click", () => {
+      state.apiKey = apiKeyInput.value.trim();
+      state.model = modelNameInput.value.trim() || "gemini-3.5-flash-lite";
+      state.userName = userNameInput.value.trim() || "トウキ";
+      state.ttsEndpoint = ttsEndpointInput.value.trim();
+      state.ttsApiKey = ttsApiKeyInput.value.trim();
+      state.ttsAuthMode = ttsAuthModeInput.value;
+      state.ttsVoiceId = ttsVoiceIdInput.value.trim();
+      state.browserVoiceName = browserVoiceSelect.value;
+      state.persona = personaInput.value.trim() || DEFAULT_PERSONA;
+      updateStatusText();
+      saveState();
+      modalBg.classList.remove("open");
+      renderLog();
+    });
+
+    clearChatBtn.addEventListener("click", () => {
+      stopSpeaking();
+      state.history = [];
+      saveState();
+      renderLog();
+      modalBg.classList.remove("open");
+    });
+
+    memAddBtn.addEventListener("click", () => {
+      const val = memAddInput.value.trim();
+      if (!val) return;
+      state.memories.push(val);
+      memAddInput.value = "";
+      saveState();
+      renderMemories();
+    });
+
+    modalBg.addEventListener("click", (e) => {
+      if (e.target === modalBg) { stopSpeaking(); modalBg.classList.remove("open"); }
+    });
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    ttsBtn.classList.toggle("active", state.ttsEnabled);
+    ttsBtn.textContent = state.ttsEnabled ? "🔊 音声" : "🔇 オフ";
+    updateStatusText();
+    initSpeechRec();
+    populateVoices();
+    setEmotion("normal");
+    preloadAvatarAssets();
+    scheduleBlink();
+    renderLog();
+  </script>
+</body>
+</html>
